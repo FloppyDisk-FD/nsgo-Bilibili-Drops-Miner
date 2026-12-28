@@ -1,0 +1,157 @@
+appTitle: Bilibili Drops Miner
+about: About
+menuApp: Bilibili Drops Miner
+menuFile: File
+menuEdit: Edit
+menuView: View
+menuHelp: Help
+menuLoadConfig: Load Config...
+menuSaveConfig: Save Config...
+menuStart: Start
+menuStop: Stop
+menuToggleLogs: Toggle Logs
+menuRefreshTasks: Refresh Tasks
+menuClaimRewards: Claim Rewards
+menuAbout: About Bilibili Drops Miner
+menuQuit: Quit
+
+cookieLabel: Cookie
+cookiePlaceholder: "Required: SESSDATA=xxx; bili_jct=xxx; DedeUserID=xxx"
+cookieShow: Show
+cookieHide: Hide
+qrLogin: QR Login
+autoFetch: Auto Fetch
+roomsLabel: Room IDs
+roomsPlaceholder: "Required: live room IDs separated by commas"
+taskIdsLabel: Task IDs
+taskIdsPlaceholder: "Optional: use static parse or built-in browser"
+taskMode1: Auto Mode 1
+taskMode2: Auto Mode 2
+notifyUrlsLabel: Notify URLs
+notifyUrlsPlaceholder: "Optional: e.g. gotify://host/token"
+
+threadsLabel: Threads
+reconnectDelayLabel: Reconnect(s)
+taskIntervalLabel: Task Interval(s)
+verboseLabel: Verbose logs
+disableTaskNotifyLabel: Mute task notifications
+
+startBtn: Start
+stopBtn: Stop
+loadConfigBtn: Load Config
+saveConfigBtn: Save Config
+clearLogsBtn: Clear Logs
+
+taskProgressTitle: Task Progress
+autoClaimLabel: Auto Claim
+autoClaimHint: Automatically claim completed tasks; failed claims retry on later refreshes
+claimRewardsBtn: Claim Rewards
+refreshTasksBtn: Refresh
+tasksEmptyHint: Click "Refresh" to view task progress
+tasksNoIds: No task data (task IDs are empty)
+tasksRefreshing: Refreshing task progress...
+tasksQueued: Refresh already in progress, queued next run...
+tasksClaiming: Claiming all claimable rewards...
+tasksAutoClaiming: Completed task detected, auto-claiming rewards...
+tasksClaimInFlight: Reward claim already in progress...
+tasksRefreshFailed: "Failed to refresh tasks: {err}"
+tasksClaimFailed: "Failed to claim rewards: {err}"
+tasksAutoClaimFailed: "Auto claim failed: {err}"
+
+accountEmpty: "Account: no Cookie"
+accountChecking: "Account: checking..."
+accountValid: "Account: {name}"
+accountValidUid: "Account: UID {uid}"
+accountInvalid: Cookie expired or invalid
+accountError: "Account: check failed (network error)"
+accountErrorWithName: "Account: {name} (check failed)"
+
+logTitle: Logs
+logEmpty: No logs yet
+
+watchTimeWaiting: "Est. watch time: waiting for Cookie"
+watchTimeNoRooms: "Est. watch time: no rooms set"
+watchTimeZero: "Est. watch time: 0s"
+watchTimeError: "Est. watch time: failed: {err}"
+
+alertNotice: Notice
+alertConfigError: Config Error
+alertCannotStart: Cannot Start
+alertRunning: Running
+alertAlreadyRunning: Miner is already running.
+alertNeedCookie: Please enter your Cookie first
+alertNeedCookieWait: Please enter a Cookie and wait for account verification.
+alertCookieChecking: Cookie is being verified, please wait.
+alertCookieInvalid: Cookie is invalid, please sign in again.
+alertCookieError: Cookie verification failed, check your network and retry.
+alertNeedTaskIds: Please enter or auto-fetch Task IDs first
+alertNeedRoomForMode1: Mode 1 requires a valid room ID; you can also use Mode 2.
+alertMode1Running: Mode 1 static discovery is already running.
+alertMode1Empty: Mode 1 found no task IDs, please try Mode 2.
+alertMode1Failed: Mode 1 failed, check network or try Mode 2.
+alertLoadFailed: Load Failed
+alertSaveFailed: Save Failed
+alertConfigLoaded: "Config loaded: {path}"
+alertConfigSaved: "Config saved: {path}"
+alertOk: OK
+alertCancel: Cancel
+alertClose: Close
+
+qrDialogTitle: Bilibili QR Login
+qrGenerating: Generating QR code...
+qrConnecting: Connecting to Bilibili...
+qrScanHint: Scan with the Bilibili app
+qrScannedPending: Scanned — confirm login on your phone
+qrExpired: QR code expired, please regenerate
+qrSuccess: Login succeeded, Cookie filled
+qrFailed: "QR login failed: {err}"
+qrRetry: Regenerate
+
+webDialogTitleCookie: Auto Fetch Cookie
+webDialogTitleRoom: Auto Fetch Room ID
+webDialogTitleTask: Auto Fetch Task IDs (Mode 2)
+webHintCookie: Sign in to Bilibili below; Cookies will be captured automatically (or click Extract).
+webHintRoom: Open the target live room below; the room ID will be detected automatically.
+webHintTask: Open the live room with drop tasks below, then click Parse Tasks once loaded.
+webUnavailable: Built-in WebView is unavailable on this platform. Use QR Login or Mode 1 instead.
+webExtractCookie: Extract Cookie
+webParseTasks: Parse Tasks
+webExtracting: Extracting...
+webNoCookies: Incomplete login cookies (need SESSDATA, DedeUserID, bili_jct)
+webNoTasks: No task groups found on this page yet. Wait for it to load and retry.
+webEngineMissing: System WebView engine not found (WebView2 Runtime on Windows, WebKitGTK 6.0 on Linux).
+webReload: Reload
+webBack: Back
+webForward: Forward
+
+groupDialogTitle: Select Drop Task Group
+groupDialogDesc: "Multiple task groups found. Choose one to fill in:"
+groupOptionLabel: "{label} ({count} tasks)"
+groupConfirm: Use Selected
+
+aboutVersion: "Version {version} · {channel}"
+aboutDesc: Cross-platform Bilibili live drop / watch-time miner rewritten with NSGo.
+aboutRepo: Repository
+aboutReleases: Releases
+aboutIssues: Issues
+
+statusRunning: Running
+statusStopped: Stopped
+statusStopping: Stopping...
+statusClaimed: Claimed
+statusDone: Completed
+statusPending: In Progress
+taskCountLabel: "{cur}/{limit}"
+
+tabMiner: Miner
+tabTasks: Tasks
+tabSettings: Settings
+navTabsLabel: Main Navigation
+sectionAccount: Account & Rooms
+sectionControl: Run Control
+sectionRewards: Tasks & Rewards
+sectionParams: Parameters
+sectionConfig: Configuration
+sectionLogs: Logs
+trayShowWindow: Show Window
+trayTooltip: Bilibili Drops Miner

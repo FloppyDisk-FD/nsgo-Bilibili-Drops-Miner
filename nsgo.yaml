@@ -1,0 +1,19 @@
+name: Bilibili Drops Miner
+id: dev.drops.bilibili
+version: 0.1.0
+icon:
+  png: assets/icon.svg
+i18n:
+  dir: locales
+  source: zh-Hans
+dev:
+  target: native
+build:
+  output: dist
+  targets: [windows_x64, macos_arm64, linux_x64, ios, android_arm64]
+commands:
+  - name: drops-cli
+    package: ./cmd/drops-cli
+release:
+  github: FloppyDisk-FD/nsgo-Bilibili-Drops-Miner
+  tag_prefix: v

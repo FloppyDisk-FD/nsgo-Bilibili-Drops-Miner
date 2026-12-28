@@ -1,0 +1,157 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 0.1.0 或 v0.1.0，留空则读取 nsgo.yaml）'
+        required: false
+        type: string
+      publish:
+        description: '是否发布为 GitHub Release'
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: '是否标记为 pre-release'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  prepare:
+    name: Prepare release metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      should_release: ${{ steps.meta.outputs.should_release }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute version and tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            raw_tag="${GITHUB_REF_NAME}"
+            version="${raw_tag#v}"
+            tag="v${version}"
+            should_release="true"
+            if [[ "$tag" == *-* ]]; then
+              is_prerelease="true"
+            else
+              is_prerelease="false"
+            fi
+          else
+            input_ver="${{ inputs.version }}"
+            if [ -n "$input_ver" ]; then
+              version="${input_ver#v}"
+            else
+              version="$(awk -F': *' '/^version:/ {print $2; exit}' nsgo.yaml | tr -d '"'\'' ')"
+            fi
+            tag="v${version}"
+            should_release="${{ inputs.publish }}"
+            if [ "${{ inputs.prerelease }}" = "true" ] || [[ "$tag" == *-* ]]; then
+              is_prerelease="true"
+            else
+              is_prerelease="false"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
+          echo "Prepared version=$version tag=$tag should_release=$should_release is_prerelease=$is_prerelease"
+
+  build:
+    name: Build all targets
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests
+        run: go tool nsgo test ./...
+
+      - name: Build NSGo packages
+        run: |
+          go tool nsgo build \
+            -version "${{ needs.prepare.outputs.version }}" \
+            -target macos_universal,windows_x64,linux_x64,android_arm64
+
+      - name: Build standalone CLI binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="${{ needs.prepare.outputs.version }}"
+          mkdir -p dist/releases
+          for target in linux/amd64 windows/amd64 darwin/arm64 darwin/amd64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            ext=""
+            if [ "$os" = "windows" ]; then ext=".exe"; fi
+            out="dist/releases/drops-cli-${ver}-${os}-${arch}${ext}"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$out" ./cmd/drops-cli
+            (cd dist/releases && shasum -a 256 "$(basename "$out")" > "$(basename "$out").sha256")
+          done
+
+      - name: Stage top-level release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find dist/releases -maxdepth 1 -type f -exec cp {} release-assets/ \;
+          ls -lh release-assets
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets/*
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: ${{ needs.prepare.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ needs.prepare.outputs.is_prerelease }}
+          files: release-assets/*

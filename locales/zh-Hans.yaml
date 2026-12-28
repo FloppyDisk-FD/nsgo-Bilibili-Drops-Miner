@@ -1,0 +1,157 @@
+appTitle: Bilibili 直播掉宝助手
+about: 关于
+menuApp: Bilibili 直播掉宝助手
+menuFile: 文件
+menuEdit: 编辑
+menuView: 视图
+menuHelp: 帮助
+menuLoadConfig: 加载配置...
+menuSaveConfig: 保存配置...
+menuStart: 启动
+menuStop: 停止
+menuToggleLogs: 展开/折叠日志
+menuRefreshTasks: 刷新任务进度
+menuClaimRewards: 领取奖励
+menuAbout: 关于 Bilibili 直播掉宝助手
+menuQuit: 退出
+
+cookieLabel: Cookie
+cookiePlaceholder: "必填: SESSDATA=xxx; bili_jct=xxx; DedeUserID=xxx"
+cookieShow: 显示
+cookieHide: 隐藏
+qrLogin: 扫码登录
+autoFetch: 自动获取
+roomsLabel: 房间号
+roomsPlaceholder: "必填: 直播间号，多个用逗号分隔"
+taskIdsLabel: 任务 ID
+taskIdsPlaceholder: "可留空: 可用静态解析或内置网页自动获取"
+taskMode1: 自动获取模式1
+taskMode2: 自动获取模式2
+notifyUrlsLabel: 通知 URL
+notifyUrlsPlaceholder: "可留空: 通知 URL，如 gotify://host/token"
+
+threadsLabel: 线程数
+reconnectDelayLabel: 重连延迟(s)
+taskIntervalLabel: 任务查询间隔(s)
+verboseLabel: 详细日志
+disableTaskNotifyLabel: 禁用任务完成通知
+
+startBtn: 启动
+stopBtn: 停止
+loadConfigBtn: 加载配置
+saveConfigBtn: 保存配置
+clearLogsBtn: 清空日志
+
+taskProgressTitle: 任务进度
+autoClaimLabel: 自动领取
+autoClaimHint: 检测到任务达到 100% 后自动领取；领取失败会在后续刷新时重试
+claimRewardsBtn: 领取奖励
+refreshTasksBtn: 手动刷新
+tasksEmptyHint: 点击“手动刷新”查看任务进度
+tasksNoIds: 无任务数据（未填写任务 ID）
+tasksRefreshing: 正在刷新任务进度...
+tasksQueued: 已有刷新进行中，已排队下一次刷新...
+tasksClaiming: 正在领取全部可领取奖励...
+tasksAutoClaiming: 检测到任务完成，正在自动领取奖励...
+tasksClaimInFlight: 已有领奖任务进行中，请稍候...
+tasksRefreshFailed: "刷新任务失败: {err}"
+tasksClaimFailed: "领取奖励失败: {err}"
+tasksAutoClaimFailed: "自动领取失败: {err}"
+
+accountEmpty: 账号：未填写 Cookie
+accountChecking: 账号：检测中…
+accountValid: "账号：{name}"
+accountValidUid: "账号：UID {uid}"
+accountInvalid: Cookie 已失效
+accountError: 账号：检查失败（网络异常）
+accountErrorWithName: "账号：{name}（检查失败）"
+
+logTitle: 运行日志
+logEmpty: 暂无日志
+
+watchTimeWaiting: 本次预估观看时长：等待 Cookie
+watchTimeNoRooms: 本次预估观看时长：未设置房间
+watchTimeZero: 本次预估观看时长：0秒
+watchTimeError: "本次预估观看时长：刷新失败：{err}"
+
+alertNotice: 提示
+alertConfigError: 配置错误
+alertCannotStart: 无法启动
+alertRunning: 运行中
+alertAlreadyRunning: 助手已在运行中。
+alertNeedCookie: 请先填写 Cookie
+alertNeedCookieWait: 请先填写 Cookie，并等待账号校验通过。
+alertCookieChecking: Cookie 正在校验，请稍候再启动。
+alertCookieInvalid: Cookie 已失效，请重新登录后再启动。
+alertCookieError: Cookie 校验失败，请检查网络后重试。
+alertNeedTaskIds: 请先填写或自动获取任务 ID
+alertNeedRoomForMode1: 自动获取模式1需要先填写有效的直播间号；也可使用自动获取模式2。
+alertMode1Running: 自动获取模式1正在执行，请稍候。
+alertMode1Empty: 自动获取模式1未解析到任务 ID，请尝试使用自动获取模式2。
+alertMode1Failed: 自动获取模式1失败，请检查网络后重试，或使用自动获取模式2。
+alertLoadFailed: 加载失败
+alertSaveFailed: 保存失败
+alertConfigLoaded: "配置已加载: {path}"
+alertConfigSaved: "配置已保存: {path}"
+alertOk: 确定
+alertCancel: 取消
+alertClose: 关闭
+
+qrDialogTitle: 哔哩哔哩扫码登录
+qrGenerating: 正在生成二维码…
+qrConnecting: 正在连接哔哩哔哩…
+qrScanHint: 请使用哔哩哔哩客户端扫码
+qrScannedPending: 已扫码，请在手机上确认登录
+qrExpired: 二维码已过期，请重新生成
+qrSuccess: 扫码登录成功，Cookie 已回填
+qrFailed: "扫码登录失败：{err}"
+qrRetry: 重新生成
+
+webDialogTitleCookie: 自动获取 Cookie
+webDialogTitleRoom: 自动获取房间号
+webDialogTitleTask: 自动获取任务 ID（模式2）
+webHintCookie: 请在下方网页登录 B 站，登录完成后将自动捕获 Cookie（或点击“提取 Cookie”）。
+webHintRoom: 请在下方网页进入目标直播间，跳转后将自动识别房间号。
+webHintTask: 请在下方网页打开包含掉宝任务的直播间，加载完成后点击“解析当前页任务”。
+webUnavailable: 当前平台不支持内置 WebView，请手动填写或使用扫码登录 / 模式1。
+webExtractCookie: 提取 Cookie
+webParseTasks: 解析当前页任务
+webExtracting: 正在提取…
+webNoCookies: 尚未检测到完整的登录 Cookie（需包含 SESSDATA、DedeUserID、bili_jct）
+webNoTasks: 当前页面未解析到掉宝任务分组，请等待页面完全加载后重试
+webEngineMissing: 未检测到系统 WebView 组件（Windows 需 WebView2 Runtime，Linux 需 WebKitGTK 6.0）。
+webReload: 刷新页面
+webBack: 后退
+webForward: 前进
+
+groupDialogTitle: 选择掉宝任务组
+groupDialogDesc: 检测到多个掉宝任务分组，请选择要填入的一组：
+groupOptionLabel: "{label}（{count} 个任务）"
+groupConfirm: 填入所选分组
+
+aboutVersion: "版本 {version} · {channel}"
+aboutDesc: 基于 NSGo 重写的跨平台 B 站直播掉宝 / 观看时长挂机工具。
+aboutRepo: 项目主页
+aboutReleases: 发布页
+aboutIssues: 问题反馈
+
+statusRunning: 运行中
+statusStopped: 已停止
+statusStopping: 停止中…
+statusClaimed: 已领取
+statusDone: 完成
+statusPending: 进行中
+taskCountLabel: "{cur}/{limit}"
+
+tabMiner: 挂机
+tabTasks: 任务
+tabSettings: 设置
+navTabsLabel: 主导航
+sectionAccount: 账号与直播间
+sectionControl: 运行控制
+sectionRewards: 任务与奖励
+sectionParams: 运行参数
+sectionConfig: 配置文件
+sectionLogs: 运行日志
+trayShowWindow: 显示主窗口
+trayTooltip: Bilibili 直播掉宝助手

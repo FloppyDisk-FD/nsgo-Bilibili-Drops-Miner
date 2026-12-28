@@ -1,0 +1,5 @@
+.nsgo/
+dist/
+*.exe
+config.json
+web-state.json
