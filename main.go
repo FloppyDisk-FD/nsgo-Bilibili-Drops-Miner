@@ -1,6 +1,8 @@
 package main
 
 import (
+	"runtime"
+
 	"github.com/FloppyDisk-FD/nsgo-Bilibili-Drops-Miner/locales"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -17,7 +19,11 @@ const (
 )
 
 func main() {
-	nsgo.Run(App, nsgo.WindowSize(1080, 760), nsgo.WindowMaterial(core.WindowMaterialSidebar))
+	mat := core.WindowMaterialSidebar
+	if runtime.GOOS == "windows" {
+		mat = core.WindowMaterialMica
+	}
+	nsgo.Run(App, nsgo.WindowSize(1080, 760), nsgo.WindowMaterial(mat))
 }
 
 // App initializes the shared application state, desktop menu, window geometry, and root view.

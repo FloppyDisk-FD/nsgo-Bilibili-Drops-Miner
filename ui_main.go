@@ -28,10 +28,10 @@ func spacer() core.Node {
 	return core.View{Style: core.Style{FlexGrow: 1}}
 }
 
-// Root builds the adaptive cross-platform native application shell.
-// - iOS: UITabBar + UINavigationBar (with progressive blur & SF Symbols) + UISwitch + sheets + haptics
-// - Android: Material NavigationBar + TopAppBar + Material 3 Switch + Material You dynamic colors + haptics
-// - Desktops: translucent sidebar material + native menu + native tray + NSSwitch on macOS
+// Root builds the authentic platform-native application shell:
+// - Windows: WinUI 3 / Fluent Design 2 (Mica backdrop, NavigationView with 3px accent pill, SettingsCards, WinUI controls)
+// - Android: Material 3 Expressive / MD3E (Dynamic Color, 10-step shapes, pressed morph + spring physics, LinearWavyProgressIndicator, Connected ButtonGroups, native NavigationBar & Switch)
+// - iOS / macOS / Linux: Apple HIG (UITabBar, UINavigationBar, SF Symbols, UISwitch/NSSwitch, sidebar material) & Linux desktop
 func (s *AppState) Root(cx *core.Scope) core.Node {
 	// Use platform-native controls everywhere available (NSSwitch on macOS, UISwitch on iOS, Material 3 Switch on Android).
 	ui.SetAdapt(cx, ui.Adapt{
@@ -47,14 +47,37 @@ func (s *AppState) Root(cx *core.Scope) core.Node {
 		cx.SetTheme(&theme)
 	}
 
-	colors := ui.ColorsOf(cx)
-
 	// Keyboard shortcuts for desktop/web users (menu takes precedence where shown).
 	cx.OnKeyWith("mod+r", core.KeyOptions{YieldsToMenu: true}, func() { s.RefreshTasks(true) })
 	cx.OnKeyWith("mod+1", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(0) })
 	cx.OnKeyWith("mod+2", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(1) })
 	cx.OnKeyWith("mod+3", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(2) })
 
+	var body core.Node
+	switch cx.Env().OS() {
+	case core.OSWindows:
+		body = s.buildWinUIShell(cx)
+	case core.OSAndroid:
+		body = s.buildMD3Shell(cx)
+	default:
+		body = s.buildAppleOrLinuxShell(cx)
+	}
+
+	return core.View{
+		Style: core.Style{Width: core.Pct(100), Height: core.Pct(100)},
+		Children: []core.Node{
+			body,
+			s.buildQRLoginDialog(cx),
+			s.buildWebHelperDialog(cx),
+			s.buildGroupPickerDialog(cx),
+			s.buildAboutDialog(cx),
+			ui.Toasts{Toaster: s.toaster, Placement: ui.ToastBottomEnd},
+		},
+	}
+}
+
+func (s *AppState) buildAppleOrLinuxShell(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
 	tabs := []ui.ShellTab{
 		{
 			TextFunc:      func() string { return locales.TabMiner(cx) },
@@ -110,14 +133,7 @@ func (s *AppState) Root(cx *core.Scope) core.Node {
 	return core.View{
 		Style:     core.Style{Width: core.Pct(100), Height: core.Pct(100)},
 		StyleFunc: func() core.Style { return core.Style{Background: colors.Background(), Color: colors.Text()} },
-		Children: []core.Node{
-			shell,
-			s.buildQRLoginDialog(cx),
-			s.buildWebHelperDialog(cx),
-			s.buildGroupPickerDialog(cx),
-			s.buildAboutDialog(cx),
-			ui.Toasts{Toaster: s.toaster, Placement: ui.ToastBottomEnd},
-		},
+		Children:  []core.Node{shell},
 	}
 }
 
@@ -848,6 +864,17 @@ func (s *AppState) buildTaskItem(cx *core.Scope, get func() bili.TaskProgress) c
 			},
 		},
 	}
+}
+
+func checkpointDisplayName(c bili.TaskCheckpointProgress) string {
+	name := c.Alias
+	if name == "" {
+		name = c.SID
+	}
+	if c.AwardName != "" {
+		return fmt.Sprintf("- %s (%s)", name, c.AwardName)
+	}
+	return "- " + name
 }
 
 func formatNum(v float64) string {

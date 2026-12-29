@@ -214,11 +214,14 @@ func TestPlatformNativeComponents(t *testing.T) {
 		}
 	})
 
-	t.Run("Android_NativeTabBar_And_Material3Switch", func(t *testing.T) {
+	t.Run("Android_MD3Expressive_NativeTabBar_And_Material3Switch", func(t *testing.T) {
 		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(390, 844),
 			nsgotest.Environment(core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone}),
 		)
+		if !app.Exists("id:md3e-shell") {
+			t.Fatal("expected Android MD3 Expressive shell")
+		}
 		app.SelectTab("id:tab-bar", 1)
 		app.WaitUntil(3*time.Second, func() bool {
 			return app.FindMounted("id:auto-claim-switch") != nil
@@ -233,6 +236,19 @@ func TestPlatformNativeComponents(t *testing.T) {
 		app.Settle()
 		if !on {
 			t.Fatal("expected auto-claim switch to turn on")
+		}
+	})
+
+	t.Run("Android_MD3Expressive_ReduceMotion", func(t *testing.T) {
+		app, _ := startTestApp(t, testHTTPClient(nil),
+			nsgotest.Size(390, 844),
+			nsgotest.Environment(core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, ReduceMotion: true}),
+		)
+		if !app.Exists("id:md3e-shell") {
+			t.Fatal("expected Android MD3E shell under ReduceMotion")
+		}
+		if !app.Exists("id:start-btn") {
+			t.Fatal("expected MD3E start button")
 		}
 	})
 
@@ -258,14 +274,24 @@ func TestPlatformNativeComponents(t *testing.T) {
 		}
 	})
 
-	t.Run("Windows_DesktopSidebar", func(t *testing.T) {
-		app, _ := startTestApp(t, testHTTPClient(nil),
+	t.Run("Windows_WinUI3_NavigationView_And_ToggleSwitch", func(t *testing.T) {
+		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(1080, 760),
 			nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}),
 		)
+		if !app.Exists("id:winui-shell") || !app.Exists("id:winui-nav-pane") || !app.Exists("id:tab-miner-indicator") {
+			t.Fatal("expected WinUI 3 shell, NavigationView pane, and selection pill indicator")
+		}
 		app.Press("id:tab-tasks")
 		app.WaitFor("id:claim-rewards-btn", 3*time.Second)
 		app.Press("id:tab-settings")
 		app.WaitFor("id:verbose-switch", 3*time.Second)
+		app.Press("id:verbose-switch")
+		var on bool
+		app.Post(func() { on = st.verbose.GetUntracked() })
+		app.Settle()
+		if !on {
+			t.Fatal("expected WinUI 3 ToggleSwitch to turn on")
+		}
 	})
 }
