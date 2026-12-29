@@ -1,0 +1,110 @@
+# CNB 云原生构建流水线配置
+# 对应 .github/workflows/ci.yml 与 .github/workflows/release.yml
+
+.go-env: &go-env
+  GOTOOLCHAIN: auto
+
+.ci-stages: &ci-stages
+  - name: Check NSGo app across targets
+    script: go tool nsgo check -target windows_x64,macos_arm64,linux_x64,android_arm64
+  - name: Check CLI package
+    script: go tool nsgo check ./cmd/...
+  - name: Run tests
+    script: go tool nsgo test ./...
+
+main:
+  push:
+    - name: CI Check & Test
+      docker:
+        image: golang:1.24
+        volumes:
+          - /go/pkg/mod:copy-on-write
+          - /root/.cache/go-build:copy-on-write
+      env: *go-env
+      stages: *ci-stages
+
+$:
+  pull_request:
+    - name: PR Check & Test
+      docker:
+        image: golang:1.24
+        volumes:
+          - /go/pkg/mod:copy-on-write-read-only
+          - /root/.cache/go-build:copy-on-write-read-only
+      env: *go-env
+      stages: *ci-stages
+
+  tag_push:
+    - name: Build & Release
+      docker:
+        image: golang:1.24
+        volumes:
+          - /go/pkg/mod:copy-on-write
+          - /root/.cache/go-build:copy-on-write
+      env: *go-env
+      stages:
+        - name: Compute release metadata
+          script: |
+            set -eu
+            raw_tag="$CNB_BRANCH"
+            version="${raw_tag#v}"
+            is_pre="false"
+            case "$raw_tag" in
+              *-*) is_pre="true" ;;
+            esac
+            echo "Prepared version=$version tag=$raw_tag preRelease=$is_pre"
+            echo "##[set-output RELEASE_VERSION=$version]"
+            echo "##[set-output IS_PRERELEASE=$is_pre]"
+          exports:
+            RELEASE_VERSION: RELEASE_VERSION
+            IS_PRERELEASE: IS_PRERELEASE
+
+        - name: Run tests
+          script: go tool nsgo test ./...
+
+        - name: Build NSGo packages
+          # Linux 容器可直接零依赖交叉编译 Windows / Linux / Android 产物
+          # （macOS Universal 包需 macOS + Xcode 环境，可由 GitHub Actions 或 macOS 自托管节点构建）
+          script: |
+            go tool nsgo build \
+              -version "$RELEASE_VERSION" \
+              -target windows_x64,linux_x64,android_arm64
+
+        - name: Build standalone CLI binaries
+          script: |
+            set -eu
+            mkdir -p dist/releases
+            for target in linux/amd64 windows/amd64 darwin/arm64 darwin/amd64; do
+              os="${target%/*}"
+              arch="${target#*/}"
+              ext=""
+              if [ "$os" = "windows" ]; then ext=".exe"; fi
+              out="dist/releases/drops-cli-${RELEASE_VERSION}-${os}-${arch}${ext}"
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$out" ./cmd/drops-cli
+              (cd dist/releases && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+            done
+
+        - name: Stage release assets
+          script: |
+            set -eu
+            mkdir -p release-assets
+            find dist/releases -maxdepth 1 -type f -exec cp {} release-assets/ \;
+            ls -lh release-assets
+
+        - name: Generate changelog
+          image: cnbcool/changelog
+          settings:
+            latestChangeLogTarget: LATEST_CHANGELOG.md
+
+        - name: Create CNB Release
+          type: git:release
+          options:
+            title: $CNB_BRANCH
+            descriptionFromFile: LATEST_CHANGELOG.md
+            preRelease: $IS_PRERELEASE
+
+        - name: Upload release attachments
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - "release-assets/*"
