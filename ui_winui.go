@@ -163,6 +163,17 @@ var (
 	winTypeCaption    = core.Style{FontSize: 12, LineHeight: 16, FontWeight: core.FontWeightNormal}
 )
 
+// WinUI 3 / Fluent Design 2 motion tokens (official WinUI timing & bezier curves).
+var (
+	winCurveDecelerate = core.Curve{X1: 0.1, Y1: 0.9, X2: 0.2, Y2: 1.0} // Fluent ControlFastOutSlowIn / Entrance
+	winCurveFastInvoke = core.Curve{X1: 0.0, Y1: 0.0, X2: 0.0, Y2: 1.0} // Fluent FastInvoke
+	winSpringSnappy    = core.SpringConfig{Stiffness: 520, Damping: 36, Mass: 1}
+	winTimingPressDown = core.TimingConfig{Duration: 83 * time.Millisecond, Easing: core.BezierEasing(winCurveFastInvoke)}
+	winTimingPressUp   = core.TimingConfig{Duration: 167 * time.Millisecond, Easing: core.BezierEasing(winCurveDecelerate)}
+	winTimingEntrance  = core.TimingConfig{Duration: 250 * time.Millisecond, Easing: core.BezierEasing(winCurveDecelerate)}
+	winTimingIndicator = core.TimingConfig{Duration: 167 * time.Millisecond, Easing: core.BezierEasing(winCurveFastInvoke)}
+)
+
 type winBtnKind uint8
 
 const (
@@ -172,8 +183,25 @@ const (
 	winBtnDanger
 )
 
-// winButton renders an authentic WinUI 3 Button (4pt corner radius, 32pt height, elevation bottom stroke).
+// winButton renders an authentic WinUI 3 Button with PointerDown/PointerUp press scale animation.
 func winButton(cx *core.Scope, textFunc func() string, icon func() *core.SVG, kind winBtnKind, disabled, busy func() bool, testID string, onPress func()) core.Node {
+	scale := core.NewAnimatedValue(cx, 1.0)
+	animatePress := func(down bool) {
+		target := 1.0
+		if down {
+			target = 0.97
+		}
+		if cx.Env().ReduceMotion() {
+			scale.Set(target)
+			return
+		}
+		if down {
+			ui.Timing(cx, scale, target, winTimingPressDown)
+		} else {
+			ui.Timing(cx, scale, target, winTimingPressUp)
+		}
+	}
+
 	return base.Button{
 		TestID:   testID,
 		Disabled: disabled,
@@ -184,6 +212,8 @@ func winButton(cx *core.Scope, textFunc func() string, icon func() *core.SVG, ki
 			}
 			return ""
 		},
+		OnPressDown: func(core.PressEvent) { animatePress(true) },
+		OnPressUp:   func(core.PressEvent) { animatePress(false) },
 		OnPress: func(core.PressEvent) {
 			if onPress != nil {
 				onPress()
@@ -202,7 +232,9 @@ func winButton(cx *core.Scope, textFunc func() string, icon func() *core.SVG, ki
 			Transition: core.Transition{
 				Properties: core.TransitionBackground | core.TransitionBorder,
 				Duration:   120 * time.Millisecond,
+				Easing:     winCurveDecelerate,
 			},
+			Animated: &core.AnimatedStyle{Scale: scale},
 		},
 		StyleFunc: func() core.Style {
 			t := winTokens(cx)
@@ -277,10 +309,29 @@ func winButton(cx *core.Scope, textFunc func() string, icon func() *core.SVG, ki
 }
 
 func winIconButton(cx *core.Scope, icon func() *core.SVG, labelFunc func() string, disabled func() bool, testID string, onPress func()) core.Node {
+	scale := core.NewAnimatedValue(cx, 1.0)
+	animatePress := func(down bool) {
+		target := 1.0
+		if down {
+			target = 0.94
+		}
+		if cx.Env().ReduceMotion() {
+			scale.Set(target)
+			return
+		}
+		if down {
+			ui.Timing(cx, scale, target, winTimingPressDown)
+		} else {
+			ui.Timing(cx, scale, target, winTimingPressUp)
+		}
+	}
+
 	return base.Button{
-		TestID:    testID,
-		Disabled:  disabled,
-		LabelFunc: labelFunc,
+		TestID:      testID,
+		Disabled:    disabled,
+		LabelFunc:   labelFunc,
+		OnPressDown: func(core.PressEvent) { animatePress(true) },
+		OnPressUp:   func(core.PressEvent) { animatePress(false) },
 		OnPress: func(core.PressEvent) {
 			if onPress != nil {
 				onPress()
@@ -294,6 +345,12 @@ func winIconButton(cx *core.Scope, icon func() *core.SVG, labelFunc func() strin
 			CornerRadius:   4,
 			BorderWidth:    1,
 			Cursor:         core.CursorPointer,
+			Transition: core.Transition{
+				Properties: core.TransitionBackground | core.TransitionBorder,
+				Duration:   120 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
+			Animated: &core.AnimatedStyle{Scale: scale},
 		},
 		StyleFunc: func() core.Style {
 			t := winTokens(cx)
@@ -325,6 +382,11 @@ func winTextBox(cx *core.Scope, value func() string, onChange func(string), plac
 			Borders:        core.Edges{Top: 1, Left: 1, Right: 1, Bottom: 1},
 			Padding:        core.Symmetric(4, 10),
 			JustifyContent: core.JustifyCenter,
+			Transition: core.Transition{
+				Properties: core.TransitionBackground | core.TransitionBorder,
+				Duration:   150 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
 		},
 		StyleFunc: func() core.Style {
 			t := winTokens(cx)
@@ -357,7 +419,7 @@ func winTextBox(cx *core.Scope, value func() string, onChange func(string), plac
 	}
 }
 
-// winToggleSwitch renders an authentic WinUI 3 ToggleSwitch (40x20 pill, 12x12 thumb, hairline border when off).
+// winToggleSwitch renders an authentic WinUI 3 ToggleSwitch (40x20 pill, 12x12 thumb with spring slide & stretch).
 func winToggleSwitch(cx *core.Scope, checked func() bool, onChange func(bool), labelFunc func() string, testID string) core.Node {
 	start := 0.0
 	shown := core.Untracked(cx, checked)
@@ -365,6 +427,7 @@ func winToggleSwitch(cx *core.Scope, checked func() bool, onChange func(bool), l
 		start = 1
 	}
 	anim := core.NewAnimatedValue(cx, start)
+	thumbScaleX := core.NewAnimatedValue(cx, 1.0)
 	knobX := core.Interpolate(anim, core.Interpolation{Input: []float64{0, 1}, Output: []float64{0, 20}})
 	valMemo := core.NewMemo(cx, checked)
 	cx.Effect(func() {
@@ -379,8 +442,14 @@ func winToggleSwitch(cx *core.Scope, checked func() bool, onChange func(bool), l
 		}
 		if cx.Env().ReduceMotion() {
 			anim.Set(to)
+			thumbScaleX.Set(1.0)
 		} else {
-			ui.Spring(cx, anim, to, core.SpringConfig{Stiffness: 500, Damping: 36, Mass: 1})
+			ui.Spring(cx, anim, to, winSpringSnappy)
+			// Fluent thumb stretch pulse during toggle
+			cx.StartAnimation(core.Sequence(
+				core.Timing(thumbScaleX, 1.28, core.TimingConfig{Duration: 70 * time.Millisecond, Easing: core.BezierEasing(winCurveFastInvoke)}),
+				core.Spring(thumbScaleX, 1.0, winSpringSnappy),
+			), nil)
 		}
 	})
 
@@ -402,6 +471,11 @@ func winToggleSwitch(cx *core.Scope, checked func() bool, onChange func(bool), l
 			Padding:        core.All(3),
 			JustifyContent: core.JustifyCenter,
 			BorderWidth:    1,
+			Transition: core.Transition{
+				Properties: core.TransitionBackground | core.TransitionBorder,
+				Duration:   150 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
 		},
 		TrackStyleFunc: func() core.Style {
 			t := winTokens(cx)
@@ -431,7 +505,7 @@ func winToggleSwitch(cx *core.Scope, checked func() bool, onChange func(bool), l
 			}
 			return core.Style{
 				Background: bg,
-				Animated:   &core.AnimatedStyle{TranslateX: knobX},
+				Animated:   &core.AnimatedStyle{TranslateX: knobX, ScaleX: thumbScaleX},
 			}
 		},
 	}
@@ -554,6 +628,11 @@ func winSettingsCard(cx *core.Scope, icon func() *core.SVG, titleFunc, descFunc 
 		BorderWidth:  1,
 		Padding:      core.Symmetric(14, 16),
 		Gap:          10,
+		Transition: core.Transition{
+			Properties: core.TransitionBackground | core.TransitionBorder,
+			Duration:   120 * time.Millisecond,
+			Easing:     winCurveDecelerate,
+		},
 	}
 	cardStyleFunc := func() core.Style {
 		t := winTokens(cx)
@@ -570,13 +649,32 @@ func winSettingsCard(cx *core.Scope, icon func() *core.SVG, titleFunc, descFunc 
 	}
 
 	if onPress != nil {
+		scale := core.NewAnimatedValue(cx, 1.0)
+		animatePress := func(down bool) {
+			target := 1.0
+			if down {
+				target = 0.988
+			}
+			if cx.Env().ReduceMotion() {
+				scale.Set(target)
+				return
+			}
+			if down {
+				ui.Timing(cx, scale, target, winTimingPressDown)
+			} else {
+				ui.Timing(cx, scale, target, winTimingPressUp)
+			}
+		}
+		cardStyle.Animated = &core.AnimatedStyle{Scale: scale}
 		return base.Button{
-			TestID:    testID,
-			LabelFunc: titleFunc,
-			OnPress:   func(core.PressEvent) { onPress() },
-			Style:     cardStyle,
-			StyleFunc: cardStyleFunc,
-			Children:  children,
+			TestID:      testID,
+			LabelFunc:   titleFunc,
+			OnPressDown: func(core.PressEvent) { animatePress(true) },
+			OnPressUp:   func(core.PressEvent) { animatePress(false) },
+			OnPress:     func(core.PressEvent) { onPress() },
+			Style:       cardStyle,
+			StyleFunc:   cardStyleFunc,
+			Children:    children,
 		}
 	}
 	return core.View{
@@ -587,8 +685,27 @@ func winSettingsCard(cx *core.Scope, icon func() *core.SVG, titleFunc, descFunc 
 	}
 }
 
-// winProgressBar renders a WinUI 3 3pt linear progress bar.
+// winProgressBar renders a WinUI 3 3pt linear progress bar with continuous Fluent indeterminate sweep.
 func winProgressBar(cx *core.Scope, value func() float32, indeterminate func() bool, labelFunc func() string, testID string) core.Node {
+	sweep := core.NewAnimatedValue(cx, 0.0)
+	sweepX := core.Interpolate(sweep, core.Interpolation{Input: []float64{0, 1}, Output: []float64{-180, 760}})
+
+	cx.Effect(func() {
+		indet := indeterminate != nil && indeterminate()
+		if !indet || cx.Env().ReduceMotion() {
+			sweep.Set(0.35)
+			return
+		}
+		sweep.Set(0)
+		run := cx.StartAnimation(core.Loop(core.AtFrameRate(
+			core.Timing(sweep, 1.0, core.TimingConfig{
+				Duration: 1400 * time.Millisecond,
+				Easing:   core.BezierEasing(winCurveDecelerate),
+			}), 60,
+		), 0), nil)
+		cx.Cleanup(func() { run.Stop() })
+	})
+
 	return base.Progress{
 		Value:         value,
 		Indeterminate: indeterminate,
@@ -599,11 +716,22 @@ func winProgressBar(cx *core.Scope, value func() float32, indeterminate func() b
 		TrackStyleFunc: func() core.Style {
 			return core.Style{Background: winTokens(cx).ControlStrongStroke.Faded(0.25)}
 		},
-		IndicatorStyle: core.Style{Height: core.Pt(3), CornerRadius: 1.5},
+		IndicatorStyle: core.Style{
+			Height:       core.Pt(3),
+			CornerRadius: 1.5,
+			Transition: core.Transition{
+				Properties: core.TransitionLayout,
+				Duration:   220 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
+		},
 		IndicatorStyleFunc: func() core.Style {
 			s := core.Style{Background: winTokens(cx).AccentFill}
 			if indeterminate != nil && indeterminate() {
-				s.Width = core.Pct(38)
+				s.Width = core.Pt(180)
+				if !cx.Env().ReduceMotion() {
+					s.Animated = &core.AnimatedStyle{TranslateX: sweepX}
+				}
 			}
 			return s
 		},
@@ -677,272 +805,22 @@ func (s *AppState) winRunStatusBadge(cx *core.Scope) core.Node {
 	}
 }
 
-// buildWinUIShell renders the authentic Windows 11 WinUI 3 NavigationView shell.
+// buildWinUIShell renders a single-page Windows 11 WinUI 3 / Fluent Design 2 window
+// with Mica backdrop, top command header, and responsive two-column workspace (no sidebar).
 func (s *AppState) buildWinUIShell(cx *core.Scope) core.Node {
-	navItem := func(idx int, labelFunc func() string, icon func() *core.SVG, testID string, showDot func() bool) core.Node {
-		selected := func() bool { return s.activeTab.Get() == idx }
-		return base.Button{
-			TestID:    testID,
-			Selected:  selected,
-			LabelFunc: labelFunc,
-			OnPress:   func(core.PressEvent) { s.SelectTab(idx) },
-			Style: core.Style{
-				Direction:    core.Row,
-				AlignItems:   core.AlignCenter,
-				Height:       core.Pt(36),
-				CornerRadius: 4,
-				Padding:      core.Edges{Left: 0, Right: 12},
-				Gap:          10,
-				Cursor:       core.CursorPointer,
-				Transition: core.Transition{
-					Properties: core.TransitionBackground,
-					Duration:   120 * time.Millisecond,
-				},
-			},
-			StyleFunc: func() core.Style {
-				t := winTokens(cx)
-				bg := core.Transparent
-				if selected() {
-					bg = t.SubtleFillSecondary
-				}
-				return core.Style{
-					Background: bg,
-					Color:      t.TextPrimary,
-					Hover:      &core.Style{Background: t.SubtleFillSecondary},
-					Active:     &core.Style{Background: t.SubtleFillTertiary},
-				}
-			},
-			Children: []core.Node{
-				// Signature WinUI 3 3x16pt vertical accent pill selection indicator
-				core.View{
-					TestID: testID + "-indicator",
-					Style: core.Style{
-						Width:        core.Pt(3),
-						Height:       core.Pt(16),
-						CornerRadius: 1.5,
-					},
-					StyleFunc: func() core.Style {
-						if selected() {
-							return core.Style{Background: winTokens(cx).AccentFill}
-						}
-						return core.Style{Background: core.Transparent}
-					},
-				},
-				core.Icon{
-					SVGFunc: icon,
-					Style:   core.Style{Width: core.Pt(16), Height: core.Pt(16)},
-					StyleFunc: func() core.Style {
-						if selected() {
-							return core.Style{Color: winTokens(cx).AccentFill}
-						}
-						return core.Style{Color: winTokens(cx).TextSecondary}
-					},
-				},
-				core.Text{
-					ContentFunc: labelFunc,
-					Style:       winTypeBody.Merge(core.Style{FlexGrow: 1}),
-					StyleFunc: func() core.Style {
-						if selected() {
-							return core.Style{FontWeight: core.FontWeightSemibold, Color: winTokens(cx).TextPrimary}
-						}
-						return core.Style{Color: winTokens(cx).TextPrimary}
-					},
-				},
-				core.Show{
-					When: func() bool { return showDot != nil && showDot() },
-					Then: func(cx *core.Scope) core.Node {
-						return core.View{
-							Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5},
-							StyleFunc: func() core.Style {
-								return core.Style{Background: winTokens(cx).AccentFill}
-							},
-						}
-					},
-				},
-			},
-		}
+	// WinUI 3 EntranceNavigationTransitionInfo on initial mount.
+	enter := core.NewAnimatedValue(cx, 0.0)
+	slideY := core.Interpolate(enter, core.Interpolation{Input: []float64{0, 1}, Output: []float64{16, 0}})
+	if cx.Env().ReduceMotion() {
+		enter.Set(1.0)
+	} else {
+		cx.Post(func() {
+			ui.Timing(cx, enter, 1.0, winTimingEntrance)
+		})
 	}
 
-	pane := core.View{
-		TestID: "winui-nav-pane",
-		Style: core.Style{
-			Width:   core.Pt(236),
-			Height:  core.Pct(100),
-			Padding: core.Edges{Top: 12, Bottom: 12, Left: 8, Right: 8},
-			Gap:     4,
-		},
-		Children: []core.Node{
-			// App Title Header inside NavigationView Pane
-			hStack(
-				core.Style{Gap: 10, Padding: core.Edges{Top: 4, Bottom: 12, Left: 10, Right: 8}},
-				core.Icon{
-					SVG:   lucide.Tv(),
-					Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)},
-					StyleFunc: func() core.Style {
-						return core.Style{Color: winTokens(cx).AccentFill}
-					},
-				},
-				core.Text{
-					ContentFunc: func() string { return locales.AppTitle(cx) },
-					Style:       winTypeBodyStrong,
-					StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextPrimary} },
-				},
-			),
-			navItem(0, func() string { return locales.TabMiner(cx) }, lucide.Play, "tab-miner", nil),
-			navItem(1, func() string { return locales.TabTasks(cx) }, lucide.Gift, "tab-tasks", s.running.Get),
-			spacer(),
-			// Status footer + Settings & About pinned at bottom (WinUI 3 convention)
-			vStack(
-				core.Style{Gap: 6, Padding: core.Symmetric(8, 8)},
-				s.winAccountBadge(cx),
-				s.winRunStatusBadge(cx),
-			),
-			core.View{
-				Style:     core.Style{Height: core.Pt(1), Margin: core.Symmetric(4, 6)},
-				StyleFunc: func() core.Style { return core.Style{Background: winTokens(cx).DividerStroke} },
-			},
-			navItem(2, func() string { return locales.TabSettings(cx) }, lucide.Settings, "tab-settings", nil),
-			winButton(cx, func() string { return locales.About(cx) }, lucide.Info, winBtnSubtle, nil, nil, "about-btn", func() { s.aboutOpen.Set(true) }),
-		},
-	}
-
-	contentLayer := core.View{
-		TestID: "winui-content-layer",
-		Style: core.Style{
-			FlexGrow:    1,
-			FlexShrink:  core.Shrink(1),
-			Height:      core.Pct(100),
-			CornerRadii: core.Corners{TopLeft: 8},
-			Borders:     core.Edges{Top: 1, Left: 1},
-			Overflow:    core.Hidden,
-		},
-		StyleFunc: func() core.Style {
-			t := winTokens(cx)
-			return core.Style{
-				Background:  t.LayerFill,
-				BorderColor: t.CardStroke,
-			}
-		},
-		Children: []core.Node{
-			core.Dynamic(func(cx *core.Scope) core.Node {
-				switch s.activeTab.Get() {
-				case 1:
-					return s.buildWinTasksPage(cx)
-				case 2:
-					return s.buildWinSettingsPage(cx)
-				default:
-					return s.buildWinMinerPage(cx)
-				}
-			}),
-		},
-	}
-
-	return core.View{
-		TestID: "winui-shell",
-		Style:  core.Style{Width: core.Pct(100), Height: core.Pct(100), Direction: core.Row},
-		StyleFunc: func() core.Style {
-			t := winTokens(cx)
-			// Leave transparent when Mica is active so Windows 11 Mica backdrop shines through!
-			bg := t.MicaFallback
-			if cx.Env().WindowMaterial() == core.WindowMaterialMica || cx.Env().WindowMaterial() == core.WindowMaterialTabbed {
-				bg = core.Transparent
-			}
-			return core.Style{Background: bg, Color: t.TextPrimary}
-		},
-		Children: []core.Node{
-			pane,
-			contentLayer,
-		},
-	}
-}
-
-func (s *AppState) winPageScroll(cx *core.Scope, titleFunc func() string, headerActions []core.Node, children ...core.Node) core.Node {
-	headerRow := []core.Node{
-		core.Text{
-			ContentFunc: titleFunc,
-			Style:       winTypeTitleLarge.Merge(core.Style{FlexGrow: 1}),
-			StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextPrimary} },
-		},
-	}
-	headerRow = append(headerRow, headerActions...)
-
-	body := make([]core.Node, 0, len(children)+1)
-	body = append(body, hStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, Margin: core.Edges{Bottom: 4}}, headerRow...))
-	body = append(body, children...)
-
-	return core.Scroll{
-		Style: core.Style{FlexGrow: 1, Height: core.Pct(100)},
-		Children: []core.Node{
-			core.View{
-				Style: core.Style{
-					Padding: core.Edges{Top: 28, Bottom: 28, Left: 32, Right: 32},
-					Gap:     12,
-				},
-				Children: body,
-			},
-		},
-	}
-}
-
-func winSectionLabel(cx *core.Scope, textFunc func() string) core.Node {
-	return core.Text{
-		ContentFunc: textFunc,
-		Style:       winTypeBodyStrong.Merge(core.Style{Margin: core.Edges{Top: 8, Bottom: 2}}),
-		StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextPrimary} },
-	}
-}
-
-func (s *AppState) buildWinMinerPage(cx *core.Scope) core.Node {
-	return s.winPageScroll(
-		cx,
-		func() string { return locales.TabMiner(cx) },
-		[]core.Node{
-			winButton(cx, func() string { return locales.StartBtn(cx) }, lucide.Play, winBtnAccent,
-				func() bool { return s.running.Get() || s.stopping.Get() }, nil, "start-btn", s.StartMiner),
-			winButton(cx, func() string { return locales.StopBtn(cx) }, lucide.Square, winBtnDanger,
-				func() bool { return !s.running.Get() && !s.stopping.Get() }, s.stopping.Get, "stop-btn", s.StopMiner),
-		},
-		// WinUI 3 InfoBar for running progress & live watch time
-		core.Show{
-			When: func() bool { return s.running.Get() || s.liveWatchText.Get() != "" },
-			Then: func(cx *core.Scope) core.Node {
-				return core.View{
-					Style: core.Style{
-						CornerRadius: 6,
-						BorderWidth:  1,
-						Padding:      core.Symmetric(12, 16),
-						Gap:          8,
-					},
-					StyleFunc: func() core.Style {
-						t := winTokens(cx)
-						return core.Style{Background: t.InfoBg, BorderColor: t.CardStroke}
-					},
-					Children: []core.Node{
-						hStack(
-							core.Style{Gap: 10, AlignItems: core.AlignCenter},
-							s.winRunStatusBadge(cx),
-							core.Show{
-								When: func() bool { return s.liveWatchText.Get() != "" },
-								Then: func(cx *core.Scope) core.Node {
-									return core.Text{
-										ContentFunc: s.liveWatchText.Get,
-										Style:       winTypeCaption,
-										StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextSecondary} },
-										TestID:      "live-watch-time",
-									}
-								},
-							},
-						),
-						core.Show{
-							When: s.running.Get,
-							Then: func(cx *core.Scope) core.Node {
-								return winProgressBar(cx, nil, func() bool { return true }, func() string { return locales.StatusRunning(cx) }, "miner-progress")
-							},
-						},
-					},
-				}
-			},
-		},
+	leftCol := vStack(
+		core.Style{FlexGrow: 1.15, FlexShrink: core.Shrink(1), MinWidth: core.Pt(380), Gap: 10},
 		winSectionLabel(cx, func() string { return locales.SectionAccount(cx) }),
 		// Cookie SettingsCard
 		winSettingsCard(
@@ -1021,34 +899,75 @@ func (s *AppState) buildWinMinerPage(cx *core.Scope) core.Node {
 				func() string { return locales.NotifyUrlsLabel(cx) }, false, "notify-urls-input"),
 			nil, "",
 		),
-		// Live task preview on Miner page
+		// Parameters section
+		winSectionLabel(cx, func() string { return locales.SectionParams(cx) }),
+		winSettingsCard(cx, lucide.SlidersHorizontal, func() string { return locales.ThreadsLabel(cx) }, nil,
+			winNumberBox(cx, s.threads.Get, s.threads.Set, 1, float64(config.MaxThreadCount), 1, func() string { return locales.ThreadsLabel(cx) }, "threads-input"),
+			nil, nil, ""),
+		winSettingsCard(cx, lucide.RotateCw, func() string { return locales.ReconnectDelayLabel(cx) }, nil,
+			winNumberBox(cx, s.reconnectDelay.Get, s.reconnectDelay.Set, 1, 300, 1, func() string { return locales.ReconnectDelayLabel(cx) }, "reconnect-input"),
+			nil, nil, ""),
+		winSettingsCard(cx, lucide.Clock, func() string { return locales.TaskIntervalLabel(cx) }, nil,
+			winNumberBox(cx, s.taskInterval.Get, s.taskInterval.Set, 10, 600, 1, func() string { return locales.TaskIntervalLabel(cx) }, "task-interval-input"),
+			nil, nil, ""),
+		winSettingsCard(cx, lucide.Terminal, func() string { return locales.VerboseLabel(cx) }, nil,
+			winToggleSwitch(cx, s.verbose.Get, s.verbose.Set, func() string { return locales.VerboseLabel(cx) }, "verbose-switch"),
+			nil, nil, ""),
+		winSettingsCard(cx, lucide.Bell, func() string { return locales.DisableTaskNotifyLabel(cx) }, nil,
+			winToggleSwitch(cx, s.disableTaskNotify.Get, s.disableTaskNotify.Set, func() string { return locales.DisableTaskNotifyLabel(cx) }, "disable-notify-switch"),
+			nil, nil, ""),
+	)
+
+	rightCol := vStack(
+		core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(340), Gap: 10},
+		// Running InfoBar & indeterminate progress sweep
 		core.Show{
-			When: func() bool { return len(s.tasks.Get()) > 0 },
+			When: func() bool { return s.running.Get() || s.liveWatchText.Get() != "" },
 			Then: func(cx *core.Scope) core.Node {
-				return vStack(
-					core.Style{Gap: 8},
-					winSectionLabel(cx, func() string { return locales.TaskProgressTitle(cx) }),
-					core.Each(
-						s.tasks.Get,
-						func(t bili.TaskProgress) string { return t.TaskID + ":" + t.TaskName },
-						func(cx *core.Scope, item func() bili.TaskProgress, _ func() int) core.Node {
-							return s.buildWinTaskItem(cx, item)
+				return core.View{
+					Style: core.Style{
+						CornerRadius: 6,
+						BorderWidth:  1,
+						Padding:      core.Symmetric(12, 16),
+						Gap:          8,
+					},
+					StyleFunc: func() core.Style {
+						t := winTokens(cx)
+						return core.Style{Background: t.InfoBg, BorderColor: t.CardStroke}
+					},
+					Children: []core.Node{
+						hStack(
+							core.Style{Gap: 10, AlignItems: core.AlignCenter},
+							s.winRunStatusBadge(cx),
+							core.Show{
+								When: func() bool { return s.liveWatchText.Get() != "" },
+								Then: func(cx *core.Scope) core.Node {
+									return core.Text{
+										ContentFunc: s.liveWatchText.Get,
+										Style:       winTypeCaption,
+										StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextSecondary} },
+										TestID:      "live-watch-time",
+									}
+								},
+							},
+						),
+						core.Show{
+							When: s.running.Get,
+							Then: func(cx *core.Scope) core.Node {
+								return winProgressBar(cx, nil, func() bool { return true }, func() string { return locales.StatusRunning(cx) }, "miner-progress")
+							},
 						},
-					),
-				)
+					},
+				}
 			},
 		},
-	)
-}
-
-func (s *AppState) buildWinTasksPage(cx *core.Scope) core.Node {
-	return s.winPageScroll(
-		cx,
-		func() string { return locales.TaskProgressTitle(cx) },
-		[]core.Node{
+		// Tasks & Rewards section
+		hStack(
+			core.Style{Gap: 8, AlignItems: core.AlignCenter},
+			core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{winSectionLabel(cx, func() string { return locales.TaskProgressTitle(cx) })}},
 			winButton(cx, func() string { return locales.ClaimRewardsBtn(cx) }, lucide.Gift, winBtnAccent, nil, s.claiming.Get, "claim-rewards-btn", func() { s.ClaimRewards(false, nil, "") }),
 			winButton(cx, func() string { return locales.RefreshTasksBtn(cx) }, lucide.RefreshCw, winBtnStandard, nil, s.tasksRefreshing.Get, "refresh-tasks-btn", func() { s.RefreshTasks(true) }),
-		},
+		),
 		winSettingsCard(
 			cx,
 			lucide.Gift,
@@ -1076,8 +995,8 @@ func (s *AppState) buildWinTasksPage(cx *core.Scope) core.Node {
 					Style: core.Style{
 						CornerRadius: 6,
 						BorderWidth:  1,
-						Padding:      core.All(16),
-						MinHeight:    core.Pt(120),
+						Padding:      core.All(14),
+						MinHeight:    core.Pt(100),
 					},
 					StyleFunc: func() core.Style {
 						t := winTokens(cx)
@@ -1099,37 +1018,7 @@ func (s *AppState) buildWinTasksPage(cx *core.Scope) core.Node {
 				}
 			},
 		},
-	)
-}
-
-func (s *AppState) buildWinSettingsPage(cx *core.Scope) core.Node {
-	return s.winPageScroll(
-		cx,
-		func() string { return locales.TabSettings(cx) },
-		nil,
-		winSectionLabel(cx, func() string { return locales.SectionParams(cx) }),
-		winSettingsCard(cx, lucide.SlidersHorizontal, func() string { return locales.ThreadsLabel(cx) }, nil,
-			winNumberBox(cx, s.threads.Get, s.threads.Set, 1, float64(config.MaxThreadCount), 1, func() string { return locales.ThreadsLabel(cx) }, "threads-input"),
-			nil, nil, ""),
-		winSettingsCard(cx, lucide.RotateCw, func() string { return locales.ReconnectDelayLabel(cx) }, nil,
-			winNumberBox(cx, s.reconnectDelay.Get, s.reconnectDelay.Set, 1, 300, 1, func() string { return locales.ReconnectDelayLabel(cx) }, "reconnect-input"),
-			nil, nil, ""),
-		winSettingsCard(cx, lucide.Clock, func() string { return locales.TaskIntervalLabel(cx) }, nil,
-			winNumberBox(cx, s.taskInterval.Get, s.taskInterval.Set, 10, 600, 1, func() string { return locales.TaskIntervalLabel(cx) }, "task-interval-input"),
-			nil, nil, ""),
-		winSettingsCard(cx, lucide.Terminal, func() string { return locales.VerboseLabel(cx) }, nil,
-			winToggleSwitch(cx, s.verbose.Get, s.verbose.Set, func() string { return locales.VerboseLabel(cx) }, "verbose-switch"),
-			nil, nil, ""),
-		winSettingsCard(cx, lucide.Bell, func() string { return locales.DisableTaskNotifyLabel(cx) }, nil,
-			winToggleSwitch(cx, s.disableTaskNotify.Get, s.disableTaskNotify.Set, func() string { return locales.DisableTaskNotifyLabel(cx) }, "disable-notify-switch"),
-			nil, nil, ""),
-		winSectionLabel(cx, func() string { return locales.SectionConfig(cx) }),
-		winSettingsCard(cx, lucide.FolderOpen, func() string { return locales.LoadConfigBtn(cx) }, nil,
-			core.Icon{SVG: lucide.ChevronRight(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}},
-			nil, s.LoadConfigDialog, "load-config-btn"),
-		winSettingsCard(cx, lucide.Save, func() string { return locales.SaveConfigBtn(cx) }, nil,
-			core.Icon{SVG: lucide.ChevronRight(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}},
-			nil, s.SaveConfigDialog, "save-config-btn"),
+		// Logs section
 		winSectionLabel(cx, func() string { return locales.SectionLogs(cx) }),
 		winSettingsCard(
 			cx,
@@ -1142,7 +1031,7 @@ func (s *AppState) buildWinSettingsPage(cx *core.Scope) core.Node {
 					CornerRadius: 4,
 					BorderWidth:  1,
 					Padding:      core.All(10),
-					MaxHeight:    core.Pt(240),
+					MaxHeight:    core.Pt(260),
 					Overflow:     core.Hidden,
 				},
 				StyleFunc: func() core.Style {
@@ -1151,7 +1040,7 @@ func (s *AppState) buildWinSettingsPage(cx *core.Scope) core.Node {
 				},
 				Children: []core.Node{
 					core.Scroll{
-						Style: core.Style{FlexGrow: 1, MaxHeight: core.Pt(220)},
+						Style: core.Style{FlexGrow: 1, MaxHeight: core.Pt(240)},
 						Children: []core.Node{
 							core.Text{
 								ContentFunc: func() string {
@@ -1173,6 +1062,85 @@ func (s *AppState) buildWinSettingsPage(cx *core.Scope) core.Node {
 			nil, "",
 		),
 	)
+
+	topBar := core.View{
+		TestID: "winui-command-bar",
+		Style: core.Style{
+			Direction:  core.Row,
+			AlignItems: core.AlignCenter,
+			Wrap:       core.Wrap,
+			Gap:        10,
+			Padding:    core.Edges{Top: 14, Bottom: 12, Left: 24, Right: 24},
+			Borders:    core.Edges{Bottom: 1},
+		},
+		StyleFunc: func() core.Style {
+			return core.Style{BorderColor: winTokens(cx).DividerStroke}
+		},
+		Children: []core.Node{
+			core.Icon{
+				SVG:   lucide.Tv(),
+				Style: core.Style{Width: core.Pt(20), Height: core.Pt(20)},
+				StyleFunc: func() core.Style {
+					return core.Style{Color: winTokens(cx).AccentFill}
+				},
+			},
+			core.Text{
+				ContentFunc: func() string { return locales.AppTitle(cx) },
+				Style:       winTypeSubtitle,
+				StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextPrimary} },
+			},
+			s.winAccountBadge(cx),
+			s.winRunStatusBadge(cx),
+			spacer(),
+			winButton(cx, func() string { return locales.StartBtn(cx) }, lucide.Play, winBtnAccent,
+				func() bool { return s.running.Get() || s.stopping.Get() }, nil, "start-btn", s.StartMiner),
+			winButton(cx, func() string { return locales.StopBtn(cx) }, lucide.Square, winBtnDanger,
+				func() bool { return !s.running.Get() && !s.stopping.Get() }, s.stopping.Get, "stop-btn", s.StopMiner),
+			winIconButton(cx, lucide.FolderOpen, func() string { return locales.LoadConfigBtn(cx) }, nil, "load-config-btn", s.LoadConfigDialog),
+			winIconButton(cx, lucide.Save, func() string { return locales.SaveConfigBtn(cx) }, nil, "save-config-btn", s.SaveConfigDialog),
+			winIconButton(cx, lucide.Info, func() string { return locales.About(cx) }, nil, "about-btn", func() { s.aboutOpen.Set(true) }),
+		},
+	}
+
+	return core.View{
+		TestID: "winui-shell",
+		Style:  core.Style{Width: core.Pct(100), Height: core.Pct(100)},
+		StyleFunc: func() core.Style {
+			t := winTokens(cx)
+			bg := t.MicaFallback
+			if cx.Env().WindowMaterial() == core.WindowMaterialMica || cx.Env().WindowMaterial() == core.WindowMaterialTabbed {
+				bg = core.Transparent
+			}
+			return core.Style{Background: bg, Color: t.TextPrimary}
+		},
+		Children: []core.Node{
+			topBar,
+			core.Scroll{
+				Style: core.Style{FlexGrow: 1},
+				Children: []core.Node{
+					core.View{
+						Style: core.Style{
+							Direction:  core.Row,
+							Wrap:       core.Wrap,
+							AlignItems: core.AlignStart,
+							Gap:        20,
+							Padding:    core.Edges{Top: 18, Bottom: 28, Left: 24, Right: 24},
+							Animated:   &core.AnimatedStyle{Opacity: enter, TranslateY: slideY},
+						},
+						Children: []core.Node{leftCol, rightCol},
+					},
+				},
+			},
+		},
+	}
+}
+
+func winSectionLabel(cx *core.Scope, textFunc func() string) core.Node {
+	return core.Text{
+		ContentFunc: textFunc,
+		Style:       winTypeBodyStrong.Merge(core.Style{Margin: core.Edges{Top: 6, Bottom: 2}}),
+		StyleFunc:   func() core.Style { return core.Style{Color: winTokens(cx).TextPrimary} },
+	}
 }
 
 func (s *AppState) buildWinTaskItem(cx *core.Scope, get func() bili.TaskProgress) core.Node {
@@ -1288,15 +1256,32 @@ func (s *AppState) buildWinTaskItem(cx *core.Scope, get func() bili.TaskProgress
 	}
 }
 
-// winContentDialog renders a WinUI 3 ContentDialog with surface backdrop, 8pt radius, and separated footer bar.
+// winContentDialog renders a WinUI 3 ContentDialog with Fluent scale-in/fade-out motion, 8pt radius, and separated footer bar.
 func winContentDialog(cx *core.Scope, open func() bool, onOpenChange func(bool, base.Reason), titleFunc, descFunc func() string, width core.Points, testID string, body []core.Node, footer []core.Node) core.Node {
 	return base.Dialog{
 		Open:         open,
 		OnOpenChange: onOpenChange,
 		LabelFunc:    titleFunc,
 		TestID:       testID,
+		BackdropStyle: core.Style{
+			Transition: core.Transition{
+				Properties: core.TransitionOpacity,
+				Duration:   187 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
+		},
 		BackdropStyleFunc: func() core.Style {
 			return core.Style{Background: winTokens(cx).SmokeScrim}
+		},
+		BackdropStartingStyle: core.Style{Opacity: core.Alpha(0)},
+		BackdropEndingStyle:   core.Style{Opacity: core.Alpha(0)},
+		StartingStyle: core.Style{
+			Opacity:   core.Alpha(0),
+			Transform: core.Transform{Scale: 1.05},
+		},
+		EndingStyle: core.Style{
+			Opacity:   core.Alpha(0),
+			Transform: core.Transform{Scale: 0.96},
 		},
 		PopupStyle: core.Style{
 			Width:        core.Pt(width),
@@ -1305,6 +1290,11 @@ func winContentDialog(cx *core.Scope, open func() bool, onOpenChange func(bool, 
 			BorderWidth:  1,
 			Overflow:     core.Hidden,
 			Shadows:      []core.BoxShadow{{Offset: core.Point{Y: 16}, Blur: 32, Color: core.RGBA(0x000000, 0.28)}},
+			Transition: core.Transition{
+				Properties: core.TransitionOpacity | core.TransitionTransform,
+				Duration:   187 * time.Millisecond,
+				Easing:     winCurveDecelerate,
+			},
 		},
 		PopupStyleFunc: func() core.Style {
 			t := winTokens(cx)

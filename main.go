@@ -83,10 +83,6 @@ func App(app *core.Scope) {
 				{Role: desktop.MenuSelectAll},
 			}},
 			{Label: locales.MenuView(app), Items: []desktop.MenuItem{
-				{Label: locales.TabMiner(app), Shortcut: "mod+1", OnSelect: func() { state.SelectTab(0) }},
-				{Label: locales.TabTasks(app), Shortcut: "mod+2", OnSelect: func() { state.SelectTab(1) }},
-				{Label: locales.TabSettings(app), Shortcut: "mod+3", OnSelect: func() { state.SelectTab(2) }},
-				{Separator: true},
 				{Label: locales.MenuStart(app), Disabled: running, OnSelect: state.StartMiner},
 				{Label: locales.MenuStop(app), Disabled: !running, OnSelect: state.StopMiner},
 				{Separator: true},

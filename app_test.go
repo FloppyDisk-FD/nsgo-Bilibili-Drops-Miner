@@ -191,19 +191,17 @@ func TestQRLoginDialogFillsCookie(t *testing.T) {
 }
 
 func TestPlatformNativeComponents(t *testing.T) {
-	t.Run("iOS_NativeTabBar_And_UISwitch", func(t *testing.T) {
+	t.Run("iOS_SinglePage_And_UISwitch", func(t *testing.T) {
 		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(390, 844),
 			nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone}),
 		)
-		// Native UITabBar handles tab switching.
-		app.SelectTab("id:tab-bar", 2)
-		app.WaitUntil(3*time.Second, func() bool {
-			return app.FindMounted("id:verbose-switch") != nil
-		})
+		if app.Exists("id:tab-bar") {
+			t.Fatal("expected single-page layout without tab bar")
+		}
 		v := app.FindMounted("id:verbose-switch")
-		if v.Kind != nsgotest.KindNative {
-			t.Fatalf("expected iOS UISwitch (KindNative), got %v", v.Kind)
+		if v == nil || v.Kind != nsgotest.KindNative {
+			t.Fatalf("expected iOS UISwitch (KindNative), got %v", v)
 		}
 		app.Emit("id:verbose-switch", "change", true)
 		var on bool
@@ -214,7 +212,7 @@ func TestPlatformNativeComponents(t *testing.T) {
 		}
 	})
 
-	t.Run("Android_MD3Expressive_NativeTabBar_And_Material3Switch", func(t *testing.T) {
+	t.Run("Android_MD3Expressive_SinglePage_And_Material3Switch", func(t *testing.T) {
 		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(390, 844),
 			nsgotest.Environment(core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone}),
@@ -222,13 +220,12 @@ func TestPlatformNativeComponents(t *testing.T) {
 		if !app.Exists("id:md3e-shell") {
 			t.Fatal("expected Android MD3 Expressive shell")
 		}
-		app.SelectTab("id:tab-bar", 1)
-		app.WaitUntil(3*time.Second, func() bool {
-			return app.FindMounted("id:auto-claim-switch") != nil
-		})
+		if app.Exists("id:tab-bar") {
+			t.Fatal("expected single-page layout without bottom tab bar")
+		}
 		v := app.FindMounted("id:auto-claim-switch")
-		if v.Kind != nsgotest.KindNative {
-			t.Fatalf("expected Android Material 3 Switch (KindNative), got %v", v.Kind)
+		if v == nil || v.Kind != nsgotest.KindNative {
+			t.Fatalf("expected Android Material 3 Switch (KindNative), got %v", v)
 		}
 		app.Emit("id:auto-claim-switch", "change", true)
 		var on bool
@@ -244,26 +241,19 @@ func TestPlatformNativeComponents(t *testing.T) {
 			nsgotest.Size(390, 844),
 			nsgotest.Environment(core.Environment{OS: core.OSAndroid, Idiom: core.IdiomPhone, ReduceMotion: true}),
 		)
-		if !app.Exists("id:md3e-shell") {
-			t.Fatal("expected Android MD3E shell under ReduceMotion")
-		}
-		if !app.Exists("id:start-btn") {
-			t.Fatal("expected MD3E start button")
+		if !app.Exists("id:md3e-shell") || !app.Exists("id:start-btn") {
+			t.Fatal("expected Android MD3E single-page shell under ReduceMotion")
 		}
 	})
 
-	t.Run("macOS_DesktopSidebar_And_NSSwitch", func(t *testing.T) {
+	t.Run("macOS_SinglePage_And_NSSwitch", func(t *testing.T) {
 		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(1080, 760),
 			nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}),
 		)
-		app.Press("id:tab-settings")
-		app.WaitUntil(3*time.Second, func() bool {
-			return app.FindMounted("id:verbose-switch") != nil
-		})
 		v := app.FindMounted("id:verbose-switch")
-		if v.Kind != nsgotest.KindNative {
-			t.Fatalf("expected macOS NSSwitch (KindNative), got %v", v.Kind)
+		if v == nil || v.Kind != nsgotest.KindNative {
+			t.Fatalf("expected macOS NSSwitch (KindNative), got %v", v)
 		}
 		app.Emit("id:verbose-switch", "change", true)
 		var on bool
@@ -274,18 +264,20 @@ func TestPlatformNativeComponents(t *testing.T) {
 		}
 	})
 
-	t.Run("Windows_WinUI3_NavigationView_And_ToggleSwitch", func(t *testing.T) {
+	t.Run("Windows_WinUI3_SinglePage_And_ToggleSwitch", func(t *testing.T) {
 		app, st := startTestApp(t, testHTTPClient(nil),
 			nsgotest.Size(1080, 760),
 			nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}),
 		)
-		if !app.Exists("id:winui-shell") || !app.Exists("id:winui-nav-pane") || !app.Exists("id:tab-miner-indicator") {
-			t.Fatal("expected WinUI 3 shell, NavigationView pane, and selection pill indicator")
+		if !app.Exists("id:winui-shell") || !app.Exists("id:winui-command-bar") {
+			t.Fatal("expected WinUI 3 single-page shell and top command bar")
 		}
-		app.Press("id:tab-tasks")
-		app.WaitFor("id:claim-rewards-btn", 3*time.Second)
-		app.Press("id:tab-settings")
-		app.WaitFor("id:verbose-switch", 3*time.Second)
+		if app.Exists("id:winui-nav-pane") {
+			t.Fatal("expected no sidebar navigation pane")
+		}
+		if !app.Exists("id:cookie-input") || !app.Exists("id:claim-rewards-btn") || !app.Exists("id:verbose-switch") {
+			t.Fatal("expected account, tasks, and settings controls on the single page")
+		}
 		app.Press("id:verbose-switch")
 		var on bool
 		app.Post(func() { on = st.verbose.GetUntracked() })

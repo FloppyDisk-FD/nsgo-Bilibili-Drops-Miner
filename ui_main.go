@@ -47,11 +47,8 @@ func (s *AppState) Root(cx *core.Scope) core.Node {
 		cx.SetTheme(&theme)
 	}
 
-	// Keyboard shortcuts for desktop/web users (menu takes precedence where shown).
+	// Keyboard shortcut for refreshing tasks (menu takes precedence where shown).
 	cx.OnKeyWith("mod+r", core.KeyOptions{YieldsToMenu: true}, func() { s.RefreshTasks(true) })
-	cx.OnKeyWith("mod+1", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(0) })
-	cx.OnKeyWith("mod+2", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(1) })
-	cx.OnKeyWith("mod+3", core.KeyOptions{YieldsToMenu: true}, func() { s.SelectTab(2) })
 
 	var body core.Node
 	switch cx.Env().OS() {
@@ -78,62 +75,10 @@ func (s *AppState) Root(cx *core.Scope) core.Node {
 
 func (s *AppState) buildAppleOrLinuxShell(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
-	tabs := []ui.ShellTab{
-		{
-			TextFunc:      func() string { return locales.TabMiner(cx) },
-			SystemIcon:    "play.circle",
-			Icon:          lucide.Play,
-			TestID:        "tab-miner",
-			SectionTestID: "section-miner",
-			Content:       s.buildMinerTab,
-		},
-		{
-			TextFunc:      func() string { return locales.TabTasks(cx) },
-			SystemIcon:    "gift",
-			Icon:          lucide.Gift,
-			TestID:        "tab-tasks",
-			SectionTestID: "section-tasks",
-			Badge: func() mobile.TabBadge {
-				if s.running.Get() {
-					return mobile.TabBadge{Dot: true}
-				}
-				return mobile.TabBadge{}
-			},
-			Content: s.buildTasksTab,
-		},
-		{
-			TextFunc:      func() string { return locales.TabSettings(cx) },
-			SystemIcon:    "gearshape",
-			Icon:          lucide.Settings,
-			TestID:        "tab-settings",
-			SectionTestID: "section-settings",
-			Content:       s.buildSettingsTab,
-		},
-	}
-
-	shell := ui.TabShell{
-		TestID:    "main-tabs",
-		LabelFunc: func() string { return locales.NavTabsLabel(cx) },
-		Selected:  s.activeTab.Get,
-		OnChange:  s.SelectTab,
-		Tabs:      tabs,
-		Widths: []ui.TabShellWidth{
-			{MinWidth: 600, Form: ui.TabShellBar, Edge: mobile.TabBarLeading},
-			{MinWidth: 1000, Form: ui.TabShellSidebar},
-		},
-		SidebarFooter: []core.Node{
-			vStack(
-				core.Style{Gap: 6, Padding: core.Symmetric(8, 12)},
-				s.buildAccountBadge(cx),
-				s.buildRunStatusBadge(cx),
-			),
-		},
-	}
-
 	return core.View{
 		Style:     core.Style{Width: core.Pct(100), Height: core.Pct(100)},
 		StyleFunc: func() core.Style { return core.Style{Background: colors.Background(), Color: colors.Text()} },
-		Children:  []core.Node{shell},
+		Children:  []core.Node{s.buildSinglePage(cx)},
 	}
 }
 
@@ -218,9 +163,10 @@ func (s *AppState) navPage(cx *core.Scope, routeKey string, titleFunc func() str
 					Style: core.Style{FlexGrow: 1},
 					Children: []core.Node{
 						core.View{
-							Style: core.Style{Gap: 14, Padding: core.Edges{Top: 14, Left: 16, Right: 16}},
-							StyleFunc: func() core.Style {
-								return core.Style{Padding: core.Edges{Top: 14, Left: 16, Right: 16, Bottom: ui.TabBarInset(cx) + 20}}
+							Style: core.Style{
+								Gap:        14,
+								Padding:    core.Edges{Top: 14, Bottom: 28, Left: 16, Right: 16},
+								PaddingEnv: core.EnvEdges{Bottom: core.EnvSafeArea},
 							},
 							Children: body(cx),
 						},
@@ -235,7 +181,7 @@ func (s *AppState) navPage(cx *core.Scope, routeKey string, titleFunc func() str
 	})
 }
 
-func (s *AppState) buildMinerTab(cx *core.Scope) core.Node {
+func (s *AppState) buildSinglePage(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	aboutBtn := ui.IconButton{
 		Icon:      lucide.Info,
@@ -459,61 +405,7 @@ func (s *AppState) buildMinerTab(cx *core.Scope) core.Node {
 						},
 					},
 				},
-				// Live task summary preview on Miner tab so progress is immediately visible while running.
-				core.Show{
-					When: func() bool { return len(s.tasks.Get()) > 0 },
-					Then: func(cx *core.Scope) core.Node {
-						return ui.FormSection{
-							TitleFunc: func() string { return locales.TaskProgressTitle(cx) },
-							Children: []core.Node{
-								core.View{
-									Style: core.Style{Padding: core.All(10), Gap: 8},
-									Children: []core.Node{
-										core.Each(
-											s.tasks.Get,
-											func(t bili.TaskProgress) string { return t.TaskID + ":" + t.TaskName },
-											func(cx *core.Scope, item func() bili.TaskProgress, _ func() int) core.Node {
-												return s.buildTaskItem(cx, item)
-											},
-										),
-									},
-								},
-							},
-						}
-					},
-				},
-			}
-		},
-	)
-}
-
-func (s *AppState) buildTasksTab(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
-	headerClaim := ui.IconButton{
-		Icon:      lucide.Gift,
-		LabelFunc: func() string { return locales.ClaimRewardsBtn(cx) },
-		TestID:    "header-claim-btn",
-		OnPress:   func() { s.ClaimRewards(false, nil, "") },
-	}
-	headerRefresh := ui.IconButton{
-		Icon:      lucide.RefreshCw,
-		LabelFunc: func() string { return locales.RefreshTasksBtn(cx) },
-		TestID:    "header-refresh-btn",
-		OnPress:   func() { s.RefreshTasks(true) },
-	}
-	return s.navPage(
-		cx,
-		"tasks",
-		func() string { return locales.TaskProgressTitle(cx) },
-		[]core.Node{headerClaim, headerRefresh},
-		func() []core.HeaderSymbol {
-			return []core.HeaderSymbol{
-				{Name: "gift", Label: locales.ClaimRewardsBtn(cx)},
-				{Name: "arrow.clockwise", Label: locales.RefreshTasksBtn(cx)},
-			}
-		},
-		func(cx *core.Scope) []core.Node {
-			return []core.Node{
+				// Tasks & Rewards section
 				ui.FormSection{
 					TitleFunc: func() string { return locales.SectionRewards(cx) },
 					Children: []core.Node{
@@ -605,21 +497,7 @@ func (s *AppState) buildTasksTab(cx *core.Scope) core.Node {
 						}
 					},
 				},
-			}
-		},
-	)
-}
-
-func (s *AppState) buildSettingsTab(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
-	return s.navPage(
-		cx,
-		"settings",
-		func() string { return locales.TabSettings(cx) },
-		nil,
-		nil,
-		func(cx *core.Scope) []core.Node {
-			return []core.Node{
+				// Parameters, Config & Logs
 				ui.FormSection{
 					TitleFunc: func() string { return locales.SectionParams(cx) },
 					Children: []core.Node{

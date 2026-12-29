@@ -625,104 +625,46 @@ func (s *AppState) md3RunStatusPill(cx *core.Scope) core.Node {
 	}
 }
 
-// buildMD3Shell renders the Android Material 3 Expressive shell using native Material NavigationBar (mobile.TabBar)
-// and native TopAppBar (ui.NavPage) with MD3E dynamic tonal surfaces, expressive shapes, and Material 3 Switch.
+// buildMD3Shell renders a single-page Android Material 3 Expressive screen (no bottom tab bar),
+// using native Material TopAppBar (ui.NavPage), dynamic tonal surfaces, expressive shapes,
+// connected ButtonGroups, LinearWavyProgressIndicator, and native Material 3 Switches.
 func (s *AppState) buildMD3Shell(cx *core.Scope) core.Node {
-	tabs := []ui.ShellTab{
-		{
-			TextFunc:      func() string { return locales.TabMiner(cx) },
-			Icon:          lucide.Play,
-			TestID:        "tab-miner",
-			SectionTestID: "section-miner",
-			Content:       s.buildMD3MinerTab,
-		},
-		{
-			TextFunc:      func() string { return locales.TabTasks(cx) },
-			Icon:          lucide.Gift,
-			TestID:        "tab-tasks",
-			SectionTestID: "section-tasks",
-			Badge: func() mobile.TabBadge {
-				if s.running.Get() {
-					return mobile.TabBadge{Dot: true}
-				}
-				return mobile.TabBadge{}
-			},
-			Content: s.buildMD3TasksTab,
-		},
-		{
-			TextFunc:      func() string { return locales.TabSettings(cx) },
-			Icon:          lucide.Settings,
-			TestID:        "tab-settings",
-			SectionTestID: "section-settings",
-			Content:       s.buildMD3SettingsTab,
-		},
-	}
-
-	shell := ui.TabShell{
-		TestID:    "main-tabs",
-		LabelFunc: func() string { return locales.NavTabsLabel(cx) },
-		Selected:  s.activeTab.Get,
-		OnChange:  s.SelectTab,
-		Tabs:      tabs,
-		Widths: []ui.TabShellWidth{
-			{MinWidth: 600, Form: ui.TabShellBar, Edge: mobile.TabBarLeading},
-			{MinWidth: 1000, Form: ui.TabShellSidebar},
-		},
-	}
-
-	return core.View{
-		TestID: "md3e-shell",
-		Style:  core.Style{Width: core.Pct(100), Height: core.Pct(100)},
-		StyleFunc: func() core.Style {
-			c := md3Colors(cx)
-			return core.Style{Background: c.Surface, Color: c.OnSurface}
-		},
-		Children: []core.Node{shell},
-	}
-}
-
-func (s *AppState) md3NavPage(cx *core.Scope, routeKey string, titleFunc func() string, trailing []core.Node, body func(cx *core.Scope) []core.Node) core.Node {
-	nav := base.NewNav(cx, routeKey)
-	return nav.Stack(core.Style{FlexGrow: 1}, func(cx *core.Scope, _ string, _ func() int) base.NavPage {
-		var scroll core.Ref
-		return ui.NavPage(cx, base.NavPage{
-			TitleFunc:        titleFunc,
-			HeaderLargeTitle: true,
-			Children: []core.Node{
-				core.Scroll{
-					Ref:   &scroll,
-					Style: core.Style{FlexGrow: 1},
-					StyleFunc: func() core.Style {
-						return core.Style{Background: md3Colors(cx).Surface}
-					},
-					Children: []core.Node{
-						core.View{
-							Style: core.Style{Gap: 14, Padding: core.Edges{Top: 12, Left: 16, Right: 16}},
-							StyleFunc: func() core.Style {
-								return core.Style{Padding: core.Edges{Top: 12, Left: 16, Right: 16, Bottom: ui.TabBarInset(cx) + 24}}
-							},
-							Children: body(cx),
-						},
-					},
-				},
-			},
-		}, ui.NavHeader{
-			Scroll:   &scroll,
-			Trailing: trailing,
-		})
-	})
-}
-
-func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 	aboutBtn := md3IconButton(cx, lucide.Info, func() string { return locales.About(cx) }, nil, "about-btn", func() { s.aboutOpen.Set(true) })
-	return s.md3NavPage(
+	refreshBtn := md3IconButton(cx, lucide.RefreshCw, func() string { return locales.RefreshTasksBtn(cx) }, nil, "header-refresh-btn", func() { s.RefreshTasks(true) })
+
+	md3Stepper := func(val func() float64, onChange func(float64), minV, maxV, step float64, testID string) core.Node {
+		return hStack(
+			core.Style{Gap: 6, AlignItems: core.AlignCenter},
+			md3IconButton(cx, lucide.Minus, func() string { return "-" }, nil, testID+"-dec", func() {
+				v := val() - step
+				if v < minV {
+					v = minV
+				}
+				onChange(v)
+			}),
+			core.Text{
+				TestID:      testID,
+				ContentFunc: func() string { return fmt.Sprintf("%.0f", val()) },
+				Style:       md3TitleMedium.Merge(core.Style{MinWidth: core.Pt(36), TextAlign: core.TextAlignCenter, FontVariant: core.FontTabularNums}),
+			},
+			md3IconButton(cx, lucide.Plus, func() string { return "+" }, nil, testID+"-inc", func() {
+				v := val() + step
+				if v > maxV {
+					v = maxV
+				}
+				onChange(v)
+			}),
+		)
+	}
+
+	page := s.md3NavPage(
 		cx,
-		"miner",
+		"main",
 		func() string { return locales.AppTitle(cx) },
-		[]core.Node{aboutBtn},
+		[]core.Node{refreshBtn, aboutBtn},
 		func(cx *core.Scope) []core.Node {
 			return []core.Node{
-				// Hero Expressive Status & Control Card (28dp ExtraLarge container)
+				// 1. Hero Expressive Status & Control Card (28dp ExtraLarge container)
 				core.View{
 					Style: core.Style{
 						CornerRadius: md3ShapeXL,
@@ -730,8 +672,7 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 						Gap:          14,
 					},
 					StyleFunc: func() core.Style {
-						c := md3Colors(cx)
-						return core.Style{Background: c.SurfaceContainerHigh}
+						return core.Style{Background: md3Colors(cx).SurfaceContainerHigh}
 					},
 					Children: []core.Node{
 						hStack(
@@ -739,7 +680,6 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 							s.md3AccountPill(cx),
 							s.md3RunStatusPill(cx),
 						),
-						// Connected MD3E ButtonGroup for Start / Stop
 						hStack(
 							core.Style{Gap: 2},
 							core.View{
@@ -777,11 +717,10 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 					},
 				},
 
-				// MD3E Expressive Segmented List Container for Account & Rooms
+				// 2. Account & Targets (Expressive Segmented List Container)
 				md3SectionHeader(cx, func() string { return locales.SectionAccount(cx) }),
 				vStack(
 					core.Style{Gap: 2},
-					// Item 0: Cookie
 					md3GroupItem(cx, 0, 4, nil, "",
 						hStack(
 							core.Style{Gap: 10, AlignItems: core.AlignCenter},
@@ -813,7 +752,6 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 									func() string { return locales.CookieLabel(cx) }, true, "cookie-input")
 							},
 						},
-						// Connected MD3E ButtonGroup: QR Login + Auto-Fetch
 						hStack(
 							core.Style{Gap: 2},
 							core.View{
@@ -830,7 +768,6 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 							},
 						),
 					),
-					// Item 1: Rooms
 					md3GroupItem(cx, 1, 4, nil, "",
 						hStack(
 							core.Style{Gap: 10, AlignItems: core.AlignCenter},
@@ -843,7 +780,6 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 							func() string { return locales.RoomsLabel(cx) }, false, "rooms-input"),
 						md3Button(cx, func() string { return locales.AutoFetch(cx) }, lucide.Globe, md3BtnTonal, md3PosSingle, nil, nil, "room-auto-btn", func() { s.OpenWebHelper(webModeRoom) }),
 					),
-					// Item 2: Task IDs
 					md3GroupItem(cx, 2, 4, nil, "",
 						hStack(
 							core.Style{Gap: 10, AlignItems: core.AlignCenter},
@@ -870,7 +806,6 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 							},
 						),
 					),
-					// Item 3: Notify URLs
 					md3GroupItem(cx, 3, 4, nil, "",
 						hStack(
 							core.Style{Gap: 10, AlignItems: core.AlignCenter},
@@ -884,39 +819,8 @@ func (s *AppState) buildMD3MinerTab(cx *core.Scope) core.Node {
 					),
 				),
 
-				// Live tasks preview
-				core.Show{
-					When: func() bool { return len(s.tasks.Get()) > 0 },
-					Then: func(cx *core.Scope) core.Node {
-						return vStack(
-							core.Style{Gap: 8},
-							md3SectionHeader(cx, func() string { return locales.TaskProgressTitle(cx) }),
-							core.Each(
-								s.tasks.Get,
-								func(t bili.TaskProgress) string { return t.TaskID + ":" + t.TaskName },
-								func(cx *core.Scope, item func() bili.TaskProgress, _ func() int) core.Node {
-									return s.buildMD3TaskItem(cx, item)
-								},
-							),
-						)
-					},
-				},
-			}
-		},
-	)
-}
-
-func (s *AppState) buildMD3TasksTab(cx *core.Scope) core.Node {
-	return s.md3NavPage(
-		cx,
-		"tasks",
-		func() string { return locales.TaskProgressTitle(cx) },
-		[]core.Node{
-			md3IconButton(cx, lucide.RefreshCw, func() string { return locales.RefreshTasksBtn(cx) }, nil, "header-refresh-btn", func() { s.RefreshTasks(true) }),
-		},
-		func(cx *core.Scope) []core.Node {
-			return []core.Node{
-				md3SectionHeader(cx, func() string { return locales.SectionRewards(cx) }),
+				// 3. Tasks & Rewards
+				md3SectionHeader(cx, func() string { return locales.TaskProgressTitle(cx) }),
 				vStack(
 					core.Style{Gap: 2},
 					md3GroupItem(cx, 0, 2, nil, "",
@@ -931,7 +835,6 @@ func (s *AppState) buildMD3TasksTab(cx *core.Scope) core.Node {
 									StyleFunc:   func() core.Style { return core.Style{Color: md3Colors(cx).OnSurfaceVariant} },
 								},
 							),
-							// Native Android Material 3 Switch (core.SystemSwitch via ui.Switch + SystemOn)
 							ui.Switch{
 								Checked: s.autoClaimRewards.Get,
 								OnChange: func(on bool) {
@@ -979,8 +882,8 @@ func (s *AppState) buildMD3TasksTab(cx *core.Scope) core.Node {
 						return core.View{
 							Style: core.Style{
 								CornerRadius: md3ShapeLInc,
-								Padding:      core.All(18),
-								MinHeight:    core.Pt(120),
+								Padding:      core.All(16),
+								MinHeight:    core.Pt(88),
 							},
 							StyleFunc: func() core.Style {
 								return core.Style{Background: md3Colors(cx).SurfaceContainerLow}
@@ -1001,44 +904,8 @@ func (s *AppState) buildMD3TasksTab(cx *core.Scope) core.Node {
 						}
 					},
 				},
-			}
-		},
-	)
-}
 
-func (s *AppState) buildMD3SettingsTab(cx *core.Scope) core.Node {
-	md3Stepper := func(val func() float64, onChange func(float64), minV, maxV, step float64, testID string) core.Node {
-		return hStack(
-			core.Style{Gap: 6, AlignItems: core.AlignCenter},
-			md3IconButton(cx, lucide.Minus, func() string { return "-" }, nil, testID+"-dec", func() {
-				v := val() - step
-				if v < minV {
-					v = minV
-				}
-				onChange(v)
-			}),
-			core.Text{
-				TestID:      testID,
-				ContentFunc: func() string { return fmt.Sprintf("%.0f", val()) },
-				Style:       md3TitleMedium.Merge(core.Style{MinWidth: core.Pt(36), TextAlign: core.TextAlignCenter, FontVariant: core.FontTabularNums}),
-			},
-			md3IconButton(cx, lucide.Plus, func() string { return "+" }, nil, testID+"-inc", func() {
-				v := val() + step
-				if v > maxV {
-					v = maxV
-				}
-				onChange(v)
-			}),
-		)
-	}
-
-	return s.md3NavPage(
-		cx,
-		"settings",
-		func() string { return locales.TabSettings(cx) },
-		nil,
-		func(cx *core.Scope) []core.Node {
-			return []core.Node{
+				// 4. Parameters & Config
 				md3SectionHeader(cx, func() string { return locales.SectionParams(cx) }),
 				vStack(
 					core.Style{Gap: 2},
@@ -1109,6 +976,7 @@ func (s *AppState) buildMD3SettingsTab(cx *core.Scope) core.Node {
 					),
 				),
 
+				// 5. Logs
 				md3SectionHeader(cx, func() string { return locales.SectionLogs(cx) }),
 				vStack(
 					core.Style{Gap: 2},
@@ -1122,7 +990,7 @@ func (s *AppState) buildMD3SettingsTab(cx *core.Scope) core.Node {
 					),
 					md3GroupItem(cx, 1, 2, nil, "",
 						core.Scroll{
-							Style: core.Style{FlexGrow: 1, MaxHeight: core.Pt(240)},
+							Style: core.Style{FlexGrow: 1, MaxHeight: core.Pt(220)},
 							Children: []core.Node{
 								core.Text{
 									ContentFunc: func() string {
@@ -1144,6 +1012,49 @@ func (s *AppState) buildMD3SettingsTab(cx *core.Scope) core.Node {
 			}
 		},
 	)
+
+	return core.View{
+		TestID: "md3e-shell",
+		Style:  core.Style{Width: core.Pct(100), Height: core.Pct(100)},
+		StyleFunc: func() core.Style {
+			c := md3Colors(cx)
+			return core.Style{Background: c.Surface, Color: c.OnSurface}
+		},
+		Children: []core.Node{page},
+	}
+}
+
+func (s *AppState) md3NavPage(cx *core.Scope, routeKey string, titleFunc func() string, trailing []core.Node, body func(cx *core.Scope) []core.Node) core.Node {
+	nav := base.NewNav(cx, routeKey)
+	return nav.Stack(core.Style{FlexGrow: 1}, func(cx *core.Scope, _ string, _ func() int) base.NavPage {
+		var scroll core.Ref
+		return ui.NavPage(cx, base.NavPage{
+			TitleFunc:        titleFunc,
+			HeaderLargeTitle: true,
+			Children: []core.Node{
+				core.Scroll{
+					Ref:   &scroll,
+					Style: core.Style{FlexGrow: 1},
+					StyleFunc: func() core.Style {
+						return core.Style{Background: md3Colors(cx).Surface}
+					},
+					Children: []core.Node{
+						core.View{
+							Style: core.Style{
+								Gap:        14,
+								Padding:    core.Edges{Top: 12, Bottom: 28, Left: 16, Right: 16},
+								PaddingEnv: core.EnvEdges{Bottom: core.EnvSafeArea},
+							},
+							Children: body(cx),
+						},
+					},
+				},
+			},
+		}, ui.NavHeader{
+			Scroll:   &scroll,
+			Trailing: trailing,
+		})
+	})
 }
 
 func (s *AppState) buildMD3TaskItem(cx *core.Scope, get func() bili.TaskProgress) core.Node {
