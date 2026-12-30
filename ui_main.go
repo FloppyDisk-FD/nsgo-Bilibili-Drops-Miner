@@ -56,6 +56,8 @@ func (s *AppState) Root(cx *core.Scope) core.Node {
 		body = s.buildWinUIShell(cx)
 	case core.OSAndroid:
 		body = s.buildMD3Shell(cx)
+	case core.OSLinux:
+		body = s.buildAdwaitaShell(cx)
 	default:
 		body = s.buildAppleOrLinuxShell(cx)
 	}

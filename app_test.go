@@ -286,4 +286,24 @@ func TestPlatformNativeComponents(t *testing.T) {
 			t.Fatal("expected WinUI 3 ToggleSwitch to turn on")
 		}
 	})
+
+	t.Run("Linux_GNOME_Libadwaita_SinglePage_And_Switch", func(t *testing.T) {
+		app, st := startTestApp(t, testHTTPClient(nil),
+			nsgotest.Size(1080, 760),
+			nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop}),
+		)
+		if !app.Exists("id:adw-shell") || !app.Exists("id:adw-headerbar") || !app.Exists("id:adw-clamp") {
+			t.Fatal("expected GNOME / libadwaita shell, HeaderBar, and AdwClamp")
+		}
+		if !app.Exists("id:cookie-input") || !app.Exists("id:claim-rewards-btn") || !app.Exists("id:verbose-switch") {
+			t.Fatal("expected account, tasks, and settings controls on the single page")
+		}
+		app.Press("id:verbose-switch")
+		var on bool
+		app.Post(func() { on = st.verbose.GetUntracked() })
+		app.Settle()
+		if !on {
+			t.Fatal("expected libadwaita Switch to turn on")
+		}
+	})
 }

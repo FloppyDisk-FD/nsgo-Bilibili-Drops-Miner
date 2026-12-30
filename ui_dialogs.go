@@ -12,13 +12,15 @@ import (
 )
 
 // platformDialog renders a WinUI 3 ContentDialog on Windows, an MD3E 28dp Dialog on Android,
-// and an adaptive ui.Dialog on Apple / Linux.
+// a GNOME libadwaita AdwDialog on Linux, and an adaptive ui.Dialog on Apple.
 func platformDialog(cx *core.Scope, open func() bool, onOpenChange func(bool, base.Reason), titleFunc, descFunc func() string, width core.Points, testID string, body []core.Node, footer []core.Node) core.Node {
 	switch cx.Env().OS() {
 	case core.OSWindows:
 		return winContentDialog(cx, open, onOpenChange, titleFunc, descFunc, width, testID, body, footer)
 	case core.OSAndroid:
 		return md3Dialog(cx, open, onOpenChange, titleFunc, descFunc, width, testID, body, footer)
+	case core.OSLinux:
+		return adwDialog(cx, open, onOpenChange, titleFunc, descFunc, width, testID, body, footer)
 	default:
 		return ui.Dialog{
 			Open:            open,
@@ -47,6 +49,12 @@ func platformDialogButton(cx *core.Scope, textFunc func() string, primary bool, 
 			kind = md3BtnFilled
 		}
 		return md3Button(cx, textFunc, nil, kind, md3PosSingle, disabled, busy, testID, onPress)
+	case core.OSLinux:
+		kind := adwBtnRegular
+		if primary {
+			kind = adwBtnSuggested
+		}
+		return adwButton(cx, textFunc, nil, kind, false, disabled, busy, testID, onPress)
 	default:
 		variant := ui.ButtonOutline
 		if primary {
@@ -140,6 +148,8 @@ func (s *AppState) buildWebHelperDialog(cx *core.Scope) core.Node {
 			return winIconButton(cx, icon, labelFunc, disabled, "", onPress)
 		case core.OSAndroid:
 			return md3IconButton(cx, icon, labelFunc, disabled, "", onPress)
+		case core.OSLinux:
+			return adwFlatIconButton(cx, icon, labelFunc, disabled, "", onPress)
 		default:
 			return ui.IconButton{Icon: icon, LabelFunc: labelFunc, Disabled: disabled, OnPress: onPress}
 		}
